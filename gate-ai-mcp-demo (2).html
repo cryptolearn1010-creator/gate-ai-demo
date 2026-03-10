@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gate for AI — MCP Trading Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f0f4ff;--bg2:#e4eaff;--panel:#fff;
+  --border:#6278c4;--border-strong:#3a52b0;
+  --accent:#1a3ec8;--accent-h:#0f2ea0;--accent2:#b85c00;
+  --green:#0a6e3b;--green-bg:#d4f5e2;
+  --red:#b80000;--red-bg:#ffe0e0;
+  --yellow:#b8860b;--yellow-bg:#fff4cc;
+  --text:#0d1333;--text2:#2a3a6e;--dim:#4a5a8a;
+  --shadow:0 2px 12px rgba(26,62,200,.12);
+  --ring:0 0 0 3px #1a3ec855;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;font-size:15px;line-height:1.6;}
+body::before{content:'';position:fixed;inset:0;background-image:radial-gradient(circle,#1a3ec818 1px,transparent 1px);background-size:28px 28px;pointer-events:none;z-index:0;}
+.wrap{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:16px 20px;}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:3px solid var(--border-strong);margin-bottom:14px;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-icon{width:40px;height:40px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#fff;}
+.logo-text{font-size:1.3rem;font-weight:800;}
+.logo-text span{color:var(--accent);}
+.badge{background:var(--accent);color:#fff;font-family:'Space Mono',monospace;font-size:.65rem;font-weight:700;padding:5px 12px;border-radius:24px;letter-spacing:1px;animation:pbadge 2.5s ease-in-out infinite;}
+@keyframes pbadge{0%,100%{box-shadow:0 0 0 0 #1a3ec855;}50%{box-shadow:0 0 0 7px #1a3ec818;}}
+
+/* STATUS BAR */
+.status-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;background:var(--panel);border:2px solid var(--border-strong);border-radius:10px;padding:8px 14px;font-family:'Space Mono',monospace;font-size:.65rem;font-weight:700;box-shadow:var(--shadow);}
+.sdot{width:9px;height:9px;border-radius:50%;background:var(--green);border:2px solid #0a6e3b;animation:pdot 2s ease-in-out infinite;flex-shrink:0;}
+@keyframes pdot{0%,100%{box-shadow:0 0 0 0 #0a6e3b44;}50%{box-shadow:0 0 0 5px #0a6e3b22;}}
+.s-ok{color:var(--green);}.s-sep{color:var(--border);}.s-info{color:var(--dim);}
+#nextUpdate{color:var(--accent);font-weight:700;}
+
+/* GRID */
+.quad{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:900px){.quad{grid-template-columns:1fr;}}
+
+/* PANEL */
+.panel{background:var(--panel);border:2px solid var(--border);border-radius:14px;padding:16px;box-shadow:var(--shadow);overflow:hidden;}
+.ptitle{font-size:.7rem;font-family:'Space Mono',monospace;font-weight:700;letter-spacing:1.2px;color:var(--accent);text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;border-bottom:2px solid var(--bg2);padding-bottom:8px;}
+.ptitle::before{content:'';width:8px;height:8px;background:var(--accent);border-radius:50%;flex-shrink:0;}
+
+/* BUTTONS */
+.btn-sm{background:var(--accent);color:#fff;border:none;border-radius:7px;padding:4px 10px;font-family:'Space Mono',monospace;font-size:.6rem;font-weight:700;cursor:pointer;letter-spacing:.5px;transition:background .2s;}
+.btn-sm:hover{background:var(--accent-h);}
+.btn-sm.outline{background:transparent;color:var(--accent);border:2px solid var(--accent);}
+.btn-sm.outline:hover{background:var(--accent);color:#fff;}
+.btn-sm.green{background:var(--green);border:none;}
+.btn-sm.green:hover{background:#085c30;}
+
+/* ══════════════════════════════════════════════
+   MANAGE COINS MODAL — dual-pane picker
+══════════════════════════════════════════════ */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(10,20,60,.5);z-index:1000;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--panel);border:2px solid var(--border-strong);border-radius:16px;padding:22px;width:700px;max-width:96vw;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 8px 48px rgba(26,62,200,.25);}
+.modal h2{font-size:.95rem;font-weight:800;color:var(--text);margin-bottom:3px;}
+.modal-sub{font-size:.75rem;color:var(--dim);margin-bottom:14px;}
+.modal-body{display:flex;gap:10px;flex:1;overflow:hidden;min-height:0;}
+.modal-col{display:flex;flex-direction:column;flex:1;min-width:0;}
+.modal-col-title{font-family:'Space Mono',monospace;font-size:.62rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;padding-bottom:5px;border-bottom:2px solid var(--bg2);}
+.modal-search{width:100%;background:var(--bg);border:2px solid var(--border);border-radius:8px;padding:7px 10px;font-family:'DM Sans',sans-serif;font-size:.8rem;color:var(--text);outline:none;margin-bottom:7px;}
+.modal-search:focus{border-color:var(--accent);}
+.modal-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px;scrollbar-width:thin;scrollbar-color:var(--border) #e4eaff;min-height:200px;max-height:300px;border:2px solid var(--bg2);border-radius:8px;padding:6px;}
+.coin-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;border:2px solid transparent;transition:all .15s;user-select:none;font-size:.8rem;font-weight:600;}
+.coin-row:hover{background:var(--bg2);border-color:var(--border);}
+.coin-row.active-row{background:#dce5ff;border-color:var(--accent);}
+.coin-row .cr-icon{font-size:.95rem;width:20px;text-align:center;flex-shrink:0;}
+.coin-row .cr-id{font-family:'Space Mono',monospace;font-size:.68rem;font-weight:700;color:var(--accent);width:40px;flex-shrink:0;}
+.coin-row .cr-name{color:var(--text2);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.coin-row .cr-price{font-family:'Space Mono',monospace;font-size:.65rem;color:var(--dim);flex-shrink:0;}
+/* Arrow buttons column */
+.modal-arrows{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 4px;padding-top:60px;}
+.arrow-btn{background:var(--accent);border:none;border-radius:8px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1rem;color:#fff;transition:background .2s;flex-shrink:0;}
+.arrow-btn:hover{background:var(--accent-h);}
+.arrow-btn.remove{background:var(--red);}
+.arrow-btn.remove:hover{background:#8b0000;}
+.modal-footer{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:2px solid var(--bg2);}
+.modal-count{font-family:'Space Mono',monospace;font-size:.65rem;color:var(--dim);}
+.modal-count span{color:var(--accent);font-weight:700;}
+.empty-hint{color:var(--dim);font-style:italic;font-size:.75rem;text-align:center;padding:20px 0;}
+
+/* TICKER */
+.ticker-wrap{max-height:340px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) #e4eaff;}
+.ticker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;}
+.coin-card{background:var(--bg);border:2px solid var(--border);border-radius:10px;padding:10px;cursor:pointer;transition:border-color .2s,box-shadow .2s;position:relative;}
+.coin-card:hover{border-color:var(--accent);box-shadow:var(--shadow);}
+.coin-card:hover::after{content:'Trade on Gate.io \2197';position:absolute;bottom:6px;right:8px;font-family:'Space Mono',monospace;font-size:.52rem;font-weight:700;color:var(--accent);opacity:.8;}
+.coin-card.hl{border-color:var(--accent);box-shadow:0 0 0 3px #1a3ec822;}
+.coin-card.flash-up{animation:fup .5s;}
+.coin-card.flash-dn{animation:fdn .5s;}
+@keyframes fup{0%{background:#d4f5e2;}100%{background:var(--bg);}}
+@keyframes fdn{0%{background:#ffe0e0;}100%{background:var(--bg);}}
+.coin-hd{display:flex;align-items:center;gap:6px;margin-bottom:4px;}
+.coin-icon{font-size:1rem;}.coin-name{font-size:.75rem;font-weight:800;color:var(--text2);}
+.coin-price{font-family:'Space Mono',monospace;font-size:.88rem;font-weight:700;}
+.coin-chg{font-family:'Space Mono',monospace;font-size:.68rem;font-weight:700;margin-top:1px;}
+.up{color:var(--green);}.dn{color:var(--red);}
+.sparkline{width:100%;height:24px;margin-top:4px;}
+.live-badge{position:absolute;top:5px;right:5px;background:var(--accent);color:#fff;font-family:'Space Mono',monospace;font-size:.5rem;font-weight:700;padding:1px 4px;border-radius:3px;animation:pbadge 1.5s ease-in-out infinite;}
+
+/* ══════════════════════════════════════════════
+   NEWS — 2-part layout
+══════════════════════════════════════════════ */
+.news-tabs{display:flex;gap:0;margin-bottom:10px;border:2px solid var(--border);border-radius:9px;overflow:hidden;}
+.news-tab{flex:1;background:var(--bg2);border:none;padding:7px 0;font-family:'Space Mono',monospace;font-size:.62rem;font-weight:700;cursor:pointer;color:var(--dim);letter-spacing:.5px;transition:all .15s;}
+.news-tab.active{background:var(--accent);color:#fff;}
+.news-pane{display:none;}
+.news-pane.show{display:block;}
+.news-wrap{max-height:310px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) #e4eaff;}
+.news-item{padding:8px 0;border-bottom:2px solid var(--bg2);font-size:.8rem;line-height:1.45;font-weight:500;color:var(--text);}
+.news-item:last-child{border-bottom:none;}
+.news-time{font-family:'Space Mono',monospace;font-size:.6rem;color:var(--dim);margin-top:2px;}
+.ntag{display:inline-block;font-size:.58rem;font-family:'Space Mono',monospace;font-weight:700;padding:1px 6px;border-radius:4px;margin-bottom:3px;border:2px solid var(--border);background:#dce5ff;color:var(--accent);}
+.ntag.warn{background:var(--red-bg);color:var(--red);border-color:#f09090;}
+.ntag.bull{background:var(--green-bg);color:var(--green);border-color:#7acfa0;}
+.ntag.new{background:var(--yellow-bg);color:var(--yellow);border-color:#e0c050;}
+.news-back-btn{display:none;}
+
+/* Potential crypto cards */
+.potential-list{max-height:310px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) #e4eaff;display:flex;flex-direction:column;gap:8px;}
+.potential-card{background:var(--bg);border:2px solid var(--border);border-radius:10px;padding:10px 12px;}
+.pot-header{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
+.pot-rank{font-family:'Space Mono',monospace;font-size:.6rem;font-weight:700;color:var(--dim);width:18px;}
+.pot-icon{font-size:1rem;}
+.pot-name{font-weight:800;font-size:.85rem;flex:1;}
+.pot-price{font-family:'Space Mono',monospace;font-size:.8rem;font-weight:700;}
+.pot-chg{font-family:'Space Mono',monospace;font-size:.68rem;font-weight:700;margin-left:6px;}
+.pot-exchange{font-family:'Space Mono',monospace;font-size:.58rem;color:var(--dim);background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:1px 5px;margin-left:auto;}
+.gate-trade-btn{display:inline-flex;align-items:center;margin-left:auto;background:var(--accent);color:#fff;font-family:'Space Mono',monospace;font-size:.6rem;font-weight:700;padding:4px 9px;border-radius:6px;text-decoration:none;letter-spacing:.4px;border:2px solid var(--accent-h);transition:background .18s,transform .1s;white-space:nowrap;flex-shrink:0;}
+.gate-trade-btn:hover{background:var(--accent-h);transform:scale(1.04);}
+.gate-trade-btn:active{transform:scale(.97);}
+.pot-desc{font-size:.76rem;color:var(--text2);line-height:1.45;}
+.pot-tags{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap;}
+.pot-tag{font-family:'Space Mono',monospace;font-size:.55rem;font-weight:700;padding:1px 6px;border-radius:4px;background:#dce5ff;color:var(--accent);border:1px solid var(--border);}
+
+/* ══════════════════════════════════════════════
+   AI ANSWER
+══════════════════════════════════════════════ */
+.answer-area{min-height:200px;max-height:440px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) #e4eaff;}
+.ans-placeholder{color:var(--dim);font-style:italic;font-size:.86rem;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;min-height:200px;text-align:center;border:2px dashed var(--border);border-radius:10px;padding:20px;background:var(--bg);}
+.ans-block{background:var(--bg);border:2px solid var(--border);border-left:5px solid var(--accent);border-radius:10px;padding:14px 16px;animation:slidein .3s ease;font-size:.88rem;line-height:1.7;color:var(--text);}
+@keyframes slidein{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+.ans-meta{display:flex;align-items:center;gap:7px;margin-bottom:10px;font-family:'Space Mono',monospace;font-size:.65rem;font-weight:700;color:var(--accent);}
+.adot{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block;flex-shrink:0;}
+.ans-status{margin-left:auto;font-size:.6rem;color:var(--dim);font-weight:600;}
+.mcp-wrap{margin-bottom:10px;display:flex;flex-direction:column;gap:3px;}
+.mcp-call{background:#eef1ff;border:2px solid var(--accent);border-left:4px solid var(--accent);border-radius:7px;padding:5px 9px;font-family:'Space Mono',monospace;font-size:.65rem;color:var(--text2);}
+.mcp-call .fn{color:var(--accent);font-weight:700;}
+.mcp-call .param{color:var(--green);font-weight:700;}
+.mcp-call .res{color:var(--accent2);font-weight:700;margin-top:2px;display:block;}
+
+/* TA grid */
+.ta-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;}
+.ta-card{background:var(--panel);border:2px solid var(--border);border-radius:9px;padding:10px 12px;}
+.ta-card h4{font-size:.65rem;font-family:'Space Mono',monospace;font-weight:700;color:var(--dim);text-transform:uppercase;margin-bottom:5px;letter-spacing:.8px;}
+.ta-val{font-size:.98rem;font-weight:800;font-family:'Space Mono',monospace;}
+.ta-sub{font-size:.66rem;color:var(--dim);margin-top:2px;}
+
+/* Fear & Greed Gauge */
+.fg-gauge-wrap{margin:4px 0 2px;}
+.fg-gauge{position:relative;width:100%;height:18px;}
+.fg-track{width:100%;height:10px;border-radius:5px;background:linear-gradient(90deg,#b80000 0%,#e84142 15%,#f0b90b 35%,#a0c840 65%,#00c975 85%,#0a6e3b 100%);margin-top:4px;border-radius:5px;}
+.fg-needle{position:absolute;top:-2px;width:3px;height:14px;background:#0d1333;border-radius:2px;transform:translateX(-50%);transition:left .6s ease;}
+.fg-labels{display:flex;justify-content:space-between;font-family:'Space Mono',monospace;font-size:.52rem;color:var(--dim);margin-top:2px;}
+
+/* Long/Short bars */
+.ls-bar-wrap{margin-top:6px;}
+.ls-bar-track{display:flex;height:12px;border-radius:6px;overflow:hidden;border:2px solid var(--border);}
+.ls-long{background:var(--green);display:flex;align-items:center;justify-content:center;font-family:'Space Mono',monospace;font-size:.55rem;font-weight:700;color:#fff;transition:width .5s;}
+.ls-short{background:var(--red);display:flex;align-items:center;justify-content:center;font-family:'Space Mono',monospace;font-size:.55rem;font-weight:700;color:#fff;transition:width .5s;}
+.ls-labels{display:flex;justify-content:space-between;font-family:'Space Mono',monospace;font-size:.62rem;margin-top:4px;}
+
+/* Price prediction */
+.price-pred{background:#f0f4ff;border:2px solid var(--border);border-radius:9px;padding:10px 12px;margin:8px 0;}
+.price-pred h4{font-size:.65rem;font-family:'Space Mono',monospace;font-weight:700;color:var(--dim);text-transform:uppercase;margin-bottom:7px;letter-spacing:.8px;}
+.pred-row{display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:.77rem;border-bottom:1px solid var(--bg2);}
+.pred-row:last-child{border-bottom:none;}
+.pred-label{color:var(--dim);font-weight:600;}
+.pred-val{font-family:'Space Mono',monospace;font-weight:700;}
+.signal-bull{color:var(--green);font-weight:800;}
+.signal-bear{color:var(--red);font-weight:800;}
+.signal-neutral{color:var(--accent2);font-weight:800;}
+
+/* CHAT */
+.chat-area{height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px;margin-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--border) #e4eaff;}
+.msg{display:flex;gap:8px;animation:slidein .3s ease;}
+.msg.user{flex-direction:row-reverse;}
+.avatar{width:28px;height:28px;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.8rem;border:2px solid var(--border);}
+.avatar.ai{background:#dce5ff;}.avatar.uav{background:#fff4cc;border-color:#c49000;}
+.bubble{max-width:84%;padding:8px 12px;border-radius:10px;font-size:.82rem;line-height:1.5;font-weight:500;}
+.msg.ai .bubble{background:#eef1ff;border:2px solid var(--border);border-top-left-radius:3px;color:var(--text);}
+.msg.user .bubble{background:#fff4cc;border:2px solid #c49000;border-top-right-radius:3px;color:#5a3a00;font-weight:600;}
+
+/* MODULES */
+.mods{display:flex;gap:5px;flex-wrap:wrap;}
+.mod{background:var(--bg2);border:2px solid var(--border);border-radius:6px;padding:3px 8px;font-size:.6rem;font-weight:700;font-family:'Space Mono',monospace;display:flex;align-items:center;gap:4px;color:var(--dim);}
+.mod.on{border-color:var(--accent);color:var(--accent);background:#dce5ff;}
+.mod .dot{width:5px;height:5px;border-radius:50%;background:currentColor;}
+
+/* QUICK PROMPTS */
+.qps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px;}
+.qp{background:var(--bg2);border:2px solid var(--border);border-radius:18px;padding:4px 11px;color:var(--text2);font-size:.7rem;font-weight:700;font-family:'DM Sans',sans-serif;cursor:pointer;transition:all .15s;}
+.qp:hover{background:var(--accent);color:#fff;border-color:var(--accent-h);}
+
+/* INPUT */
+.input-row{display:flex;gap:8px;}
+.chat-input{flex:1;background:var(--bg);border:2px solid var(--border);border-radius:10px;padding:9px 13px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.88rem;font-weight:500;outline:none;transition:border-color .2s;}
+.chat-input::placeholder{color:var(--dim);}
+.chat-input:focus{border-color:var(--accent);box-shadow:var(--ring);}
+.send-btn{background:var(--accent);border:2px solid var(--accent-h);border-radius:10px;padding:9px 16px;color:#fff;font-family:'DM Sans',sans-serif;font-weight:800;font-size:.88rem;cursor:pointer;transition:background .2s;}
+.send-btn:hover{background:var(--accent-h);}
+
+/* TYPING */
+.typing{display:flex;gap:4px;align-items:center;padding:5px 2px;}
+.typing span{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:bnc 1.2s ease-in-out infinite;}
+.typing span:nth-child(2){animation-delay:.15s;}
+.typing span:nth-child(3){animation-delay:.3s;}
+@keyframes bnc{0%,80%,100%{transform:scale(.6);opacity:.4;}40%{transform:scale(1);opacity:1;}}
+
+/* FLASH */
+@keyframes flash-p{0%{background:#dce5ff;}100%{background:var(--panel);}}
+.panel.flash{animation:flash-p .5s ease-out;}
+.upulse{animation:upulse .6s ease-out;}
+@keyframes upulse{0%{box-shadow:0 0 0 0 #1a3ec844;}100%{box-shadow:0 0 0 10px transparent;}}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:var(--bg2);border-radius:2px;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+/* FOOTER */
+footer{margin-top:14px;padding-top:10px;border-top:2px solid var(--border);text-align:center;font-family:'Space Mono',monospace;font-size:.6rem;font-weight:700;color:var(--dim);}
+footer a{color:var(--accent);text-decoration:underline;}
+*:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">G</div>
+    <div class="logo-text">Gate <span>for AI</span></div>
+  </div>
+  <span class="badge">MCP AGENT LIVE</span>
+</header>
+
+<div class="status-bar">
+  <div class="sdot"></div>
+  <span class="s-ok">Agent Online</span>
+  <span class="s-sep">|</span>
+  <span class="s-info">MCP Protocol v2.1</span>
+  <span class="s-sep">|</span>
+  <span class="s-info">News &middot; Info &middot; Exchange</span>
+  <span class="s-sep">|</span>
+  <span class="s-info" id="clock">--:--:--</span>
+  <span class="s-sep">|</span>
+  <span class="s-info">Auto-update in <span id="nextUpdate">60s</span></span>
+</div>
+
+<div class="quad">
+
+  <!-- Q1: Live Market -->
+  <div class="panel" id="marketPanel">
+    <div class="ptitle">
+      &#128200; Live Market &mdash; MCP Info Module
+      <button class="btn-sm outline" style="margin-left:auto;" onclick="openModal()">&#9965; Manage Coins</button>
+    </div>
+    <div class="ticker-wrap">
+      <div class="ticker-grid" id="tickerGrid"></div>
+    </div>
+  </div>
+
+  <!-- Q2: News — 2-tab layout -->
+  <div class="panel" id="newsPanel">
+    <div class="ptitle">
+      &#128240; AI-Curated News &mdash; MCP News Module
+      <div style="margin-left:auto;display:flex;gap:5px;align-items:center;">
+        <span id="newsLabel" style="font-size:.58rem;color:var(--dim);"></span>
+        <button class="btn-sm outline news-back-btn" id="newsBackBtn" onclick="resetNews()" style="display:none;">&#8592; Market</button>
+      </div>
+    </div>
+    <div class="news-tabs">
+      <button class="news-tab active" id="tabMarket" onclick="switchNewsTab('market')">&#128240; Market News</button>
+      <button class="news-tab" id="tabPotential" onclick="switchNewsTab('potential')">&#128640; New Potential</button>
+    </div>
+    <!-- Market news pane -->
+    <div class="news-pane show" id="paneMarket">
+      <div class="news-wrap" id="newsFeed"></div>
+    </div>
+    <!-- Potential new coins pane -->
+    <div class="news-pane" id="panePotential">
+      <div class="potential-list" id="potentialList"></div>
+    </div>
+  </div>
+
+  <!-- Q3: AI Answer -->
+  <div class="panel" id="answerPanel">
+    <div class="ptitle">
+      &#129302; AI Technical Analysis &mdash; MCP Response
+      <span class="ans-status" id="answerStatus">Waiting&hellip;</span>
+    </div>
+    <div class="answer-area" id="answerArea">
+      <div class="ans-placeholder">
+        <span style="font-size:2rem;">&#129302;</span>
+        <span>Ask about any coin in the chat &#8594;<br>Full technical analysis appears here</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q4: Chat Box -->
+  <div class="panel">
+    <div class="ptitle">
+      &#128172; Chat Box
+      <div class="mods" style="margin-left:auto;">
+        <div class="mod on"><div class="dot"></div>NEWS</div>
+        <div class="mod on"><div class="dot"></div>INFO</div>
+        <div class="mod on"><div class="dot"></div>EXCHANGE</div>
+      </div>
+    </div>
+    <div class="chat-area" id="chatArea"></div>
+    <div class="qps">
+      <button class="qp" onclick="sendQuick('BTC technical analysis')">BTC TA</button>
+      <button class="qp" onclick="sendQuick('ETH analysis and prediction')">ETH</button>
+      <button class="qp" onclick="sendQuick('SOL price analysis')">SOL</button>
+      <button class="qp" onclick="sendQuick('BNB fear greed analysis')">BNB</button>
+      <button class="qp" onclick="sendQuick('Compare ETH vs SOL')">ETH vs SOL</button>
+      <button class="qp" onclick="sendQuick('XRP long short ratio')">XRP</button>
+      <button class="qp" onclick="sendQuick('Latest crypto news')">News</button>
+      <button class="qp" onclick="sendQuick('Analyze my portfolio')">Portfolio</button>
+    </div>
+    <div class="input-row">
+      <input class="chat-input" id="userInput" placeholder="Ask full TA for any crypto&hellip;" onkeydown="if(event.key==='Enter')sendMsg()"/>
+      <button class="send-btn" onclick="sendMsg()">&#9654; Send</button>
+    </div>
+  </div>
+
+</div>
+
+<footer>Built with <a href="#">Gate for AI MCP</a> &middot; News / Info / Exchange &middot; Auto-updates every 60s</footer>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     MANAGE COINS MODAL — Dual-pane picker
+══════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2>&#9965; Manage Live Market Coins</h2>
+    <p class="modal-sub">Search &amp; select coins on the left, use arrows to add/remove, confirm when done.</p>
+    <div class="modal-body">
+      <!-- LEFT: All coins -->
+      <div class="modal-col">
+        <div class="modal-col-title">&#128269; All Cryptocurrencies</div>
+        <input class="modal-search" id="coinSearch" placeholder="Search by name or symbol&hellip;" oninput="filterCoinList()"/>
+        <div class="modal-list" id="leftList"></div>
+      </div>
+      <!-- ARROWS -->
+      <div class="modal-arrows">
+        <button class="arrow-btn" title="Add selected" onclick="moveToRight()">&#8250;</button>
+        <button class="arrow-btn remove" title="Remove selected" onclick="moveToLeft()">&#8249;</button>
+      </div>
+      <!-- RIGHT: Added coins -->
+      <div class="modal-col">
+        <div class="modal-col-title">&#9989; Your Dashboard <span id="rightCount" style="color:var(--dim);">(0)</span></div>
+        <div style="height:36px;"></div><!-- spacer to align with search -->
+        <div class="modal-list" id="rightList"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <span class="modal-count">Showing <span id="leftCount">0</span> available &mdash; <span id="rightCount2">0</span> on dashboard</span>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-sm outline" onclick="closeModal()">Cancel</button>
+        <button class="btn-sm green" onclick="applyCoins()">&#10003; Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+// MASTER COIN DATABASE
+// ══════════════════════════════════════════════
+var ALL_COINS = [
+  {id:'BTC', name:'Bitcoin',    icon:'&#8383;',  color:'#f7931a', bp:69051,  bc:3.99,  vol:'28.4B',mcap:'1.36T'},
+  {id:'ETH', name:'Ethereum',   icon:'&#9672;',  color:'#627eea', bp:2012,   bc:4.05,  vol:'14.2B',mcap:'242B'},
+  {id:'SOL', name:'Solana',     icon:'&#9678;',  color:'#9945ff', bp:126.4,  bc:3.21,  vol:'3.8B', mcap:'58B'},
+  {id:'GT',  name:'Gate Token', icon:'G',        color:'#1a3ec8', bp:8.12,   bc:1.10,  vol:'180M', mcap:'1.1B'},
+  {id:'BNB', name:'BNB',        icon:'&#11043;', color:'#f0b90b', bp:598,    bc:-0.42, vol:'1.9B', mcap:'84B'},
+  {id:'XRP', name:'XRP',        icon:'X',        color:'#00aae4', bp:0.582,  bc:2.18,  vol:'2.1B', mcap:'33B'},
+  {id:'ADA', name:'Cardano',    icon:'&#8371;',  color:'#0033ad', bp:0.472,  bc:-1.02, vol:'520M', mcap:'17B'},
+  {id:'DOGE',name:'Dogecoin',   icon:'D',        color:'#c2a633', bp:0.161,  bc:5.22,  vol:'1.4B', mcap:'23B'},
+  {id:'AVAX',name:'Avalanche',  icon:'&#9650;',  color:'#e84142', bp:28.4,   bc:1.88,  vol:'480M', mcap:'11.6B'},
+  {id:'DOT', name:'Polkadot',   icon:'&#9679;',  color:'#e6007a', bp:7.32,   bc:-0.88, vol:'310M', mcap:'10.2B'},
+  {id:'MATIC',name:'Polygon',   icon:'&#11039;', color:'#8247e5', bp:0.521,  bc:2.44,  vol:'420M', mcap:'4.8B'},
+  {id:'LINK',name:'Chainlink',  icon:'L',        color:'#2a5ada', bp:14.8,   bc:3.11,  vol:'620M', mcap:'9.2B'},
+  {id:'UNI', name:'Uniswap',    icon:'U',        color:'#ff007a', bp:8.92,   bc:1.55,  vol:'280M', mcap:'5.4B'},
+  {id:'ATOM',name:'Cosmos',     icon:'*',        color:'#2e3148', bp:8.14,   bc:-1.22, vol:'190M', mcap:'3.2B'},
+  {id:'LTC', name:'Litecoin',   icon:'&#321;',   color:'#bfbbbb', bp:88.4,   bc:0.72,  vol:'560M', mcap:'6.6B'},
+  {id:'SHIB',name:'Shiba Inu',  icon:'S',        color:'#e44d26', bp:0.0000182,bc:3.44,vol:'820M', mcap:'10.8B'},
+  {id:'ARB', name:'Arbitrum',   icon:'A',        color:'#28a0f0', bp:0.882,  bc:2.94,  vol:'380M', mcap:'3.5B'},
+  {id:'OP',  name:'Optimism',   icon:'O',        color:'#ff0420', bp:1.54,   bc:1.74,  vol:'210M', mcap:'2.1B'},
+  {id:'SUI', name:'Sui',        icon:'S',        color:'#4da2ff', bp:2.84,   bc:6.12,  vol:'680M', mcap:'7.2B'},
+  {id:'APT', name:'Aptos',      icon:'A',        color:'#2dd8a3', bp:8.42,   bc:3.22,  vol:'290M', mcap:'3.6B'},
+  {id:'INJ', name:'Injective',  icon:'I',        color:'#00b2ff', bp:22.4,   bc:4.88,  vol:'310M', mcap:'2.1B'},
+  {id:'TRX', name:'TRON',       icon:'T',        color:'#ef0027', bp:0.128,  bc:0.44,  vol:'1.2B', mcap:'11.1B'},
+  {id:'TON', name:'Toncoin',    icon:'T',        color:'#0098ea', bp:4.82,   bc:1.92,  vol:'280M', mcap:'12.2B'},
+  {id:'NEAR',name:'NEAR',       icon:'N',        color:'#00c08b', bp:5.42,   bc:2.84,  vol:'320M', mcap:'5.8B'},
+  {id:'FTM', name:'Fantom',     icon:'F',        color:'#1969ff', bp:0.742,  bc:4.12,  vol:'240M', mcap:'2.4B'},
+  {id:'ALGO',name:'Algorand',   icon:'A',        color:'#000000', bp:0.184,  bc:-0.62, vol:'110M', mcap:'1.5B'},
+  {id:'VET', name:'VeChain',    icon:'V',        color:'#15bdff', bp:0.0382, bc:1.22,  vol:'150M', mcap:'2.8B'},
+  {id:'HBAR',name:'Hedera',     icon:'H',        color:'#222222', bp:0.0942, bc:2.44,  vol:'180M', mcap:'3.6B'},
+];
+
+ALL_COINS.forEach(function(c){
+  c.price = c.bp; c.change = c.bc; c.history=[];
+  for(var i=0;i<14;i++) c.history.push(c.bp*(1+(Math.random()-.5)*.03));
+  c.history.push(c.price);
+});
+
+var selectedIds = ['BTC','ETH','SOL','GT','BNB','XRP','DOGE','AVAX'];
+var currentHL = null;
+var newsMode = 'market';
+var activeNewsTab = 'market';
+
+// TA data per coin
+var TA = {
+  BTC:{sent:'BULLISH',sentVal:.82,rsi:62,rsiLbl:'Neutral-Bullish',fg:72,longPct:62,trend:'Uptrend',sup:'$64,200',res:'$72,800',ex:'Store of value &#183; ETF approved &#183; Lightning Network',met:'Dominance 52% &#183; ETF flows +ve'},
+  ETH:{sent:'BULLISH',sentVal:.74,rsi:58,rsiLbl:'Neutral',        fg:65,longPct:58,trend:'Uptrend',sup:'$1,840',res:'$2,280',ex:'DeFi hub &#183; EIP-4844 &#183; 4.2% staking APR',met:'TVL $58B &#183; Gas elevated'},
+  SOL:{sent:'BULLISH',sentVal:.79,rsi:65,rsiLbl:'Neutral-Bullish',fg:70,longPct:64,trend:'Strong uptrend',sup:'$112',res:'$148',ex:'High throughput &#183; Jupiter DEX &#183; Firedancer',met:'TPS 3,000 &#183; TVL $8.2B'},
+  GT: {sent:'BULLISH',sentVal:.71,rsi:55,rsiLbl:'Neutral',        fg:60,longPct:56,trend:'Uptrend',sup:'$7.40',res:'$9.20',ex:'Exchange token &#183; MCP API &#183; Buyback',met:'Volume +89% &#183; Burn $10M/mo'},
+  BNB:{sent:'NEUTRAL', sentVal:.55,rsi:51,rsiLbl:'Neutral',       fg:52,longPct:51,trend:'Sideways',sup:'$540',res:'$640',ex:'BSC ecosystem &#183; Auto-burn',met:'TVL $6.2B &#183; TPS 2,000'},
+  XRP:{sent:'BULLISH',sentVal:.68,rsi:59,rsiLbl:'Neutral',        fg:62,longPct:59,trend:'Uptrend',sup:'$0.52',res:'$0.68',ex:'Cross-border payments &#183; RippleNet',met:'TPS 1,500 &#183; SEC resolved'},
+  ADA:{sent:'NEUTRAL', sentVal:.52,rsi:48,rsiLbl:'Neutral',       fg:44,longPct:46,trend:'Sideways',sup:'$0.42',res:'$0.54',ex:'Peer-reviewed &#183; Voltaire live',met:'TVL $450M &#183; Staking 3.5%'},
+  DOGE:{sent:'NEUTRAL',sentVal:.58,rsi:53,rsiLbl:'Neutral',       fg:54,longPct:52,trend:'Sideways',sup:'$0.14',res:'$0.19',ex:'Meme origin &#183; E-commerce',met:'Near-zero fees &#183; Community'},
+  AVAX:{sent:'BULLISH',sentVal:.66,rsi:57,rsiLbl:'Neutral',       fg:62,longPct:58,trend:'Uptrend',sup:'$24.8',res:'$32.4',ex:'Subnet architecture &#183; Fast finality',met:'TPS 4,500 &#183; Subnets 1,200+'},
+  DOT: {sent:'NEUTRAL',sentVal:.54,rsi:49,rsiLbl:'Neutral',       fg:46,longPct:47,trend:'Sideways',sup:'$6.40',res:'$8.20',ex:'Cross-chain &#183; JAM protocol',met:'Parachains 50+'},
+  MATIC:{sent:'BULLISH',sentVal:.63,rsi:56,rsiLbl:'Neutral',      fg:58,longPct:56,trend:'Uptrend',sup:'$0.46',res:'$0.60',ex:'zkEVM &#183; CDK chains',met:'TPS 7,000 &#183; TVL $1.8B'},
+  LINK:{sent:'BULLISH',sentVal:.69,rsi:60,rsiLbl:'Neutral-Bullish',fg:64,longPct:60,trend:'Uptrend',sup:'$13.2',res:'$17.4',ex:'Oracle network &#183; CCIP',met:'Feeds 1,700+'},
+  UNI: {sent:'NEUTRAL',sentVal:.57,rsi:52,rsiLbl:'Neutral',       fg:52,longPct:51,trend:'Sideways',sup:'$7.80',res:'$10.2',ex:'Largest DEX &#183; Hooks v4',met:'TVL $4.2B'},
+  ATOM:{sent:'NEUTRAL',sentVal:.51,rsi:47,rsiLbl:'Neutral-Bearish',fg:42,longPct:45,trend:'Sideways',sup:'$7.20',res:'$9.40',ex:'Internet of Blockchains &#183; IBC',met:'IBC chains 100+'},
+  LTC: {sent:'NEUTRAL',sentVal:.50,rsi:46,rsiLbl:'Neutral',       fg:48,longPct:50,trend:'Sideways',sup:'$80',res:'$98',ex:'Silver to BTC gold &#183; MWEB',met:'Block 2.5min'},
+  SHIB:{sent:'NEUTRAL',sentVal:.53,rsi:50,rsiLbl:'Neutral',       fg:50,longPct:50,trend:'Sideways',sup:'$0.0000158',res:'$0.0000220',ex:'Meme ecosystem &#183; Shibarium',met:'Burn 4B/day'},
+  ARB: {sent:'BULLISH',sentVal:.70,rsi:61,rsiLbl:'Neutral-Bullish',fg:66,longPct:62,trend:'Uptrend',sup:'$0.78',res:'$1.02',ex:'Leading ETH L2 &#183; Stylus',met:'TVL $18B'},
+  OP:  {sent:'BULLISH',sentVal:.65,rsi:57,rsiLbl:'Neutral',       fg:62,longPct:59,trend:'Uptrend',sup:'$1.32',res:'$1.80',ex:'OP Stack &#183; Base built on it',met:'TVL $8B'},
+  SUI: {sent:'BULLISH',sentVal:.76,rsi:63,rsiLbl:'Neutral-Bullish',fg:68,longPct:65,trend:'Strong uptrend',sup:'$2.40',res:'$3.20',ex:'Move language &#183; zkLogin',met:'TPS 4,000+'},
+  APT: {sent:'BULLISH',sentVal:.68,rsi:59,rsiLbl:'Neutral',       fg:62,longPct:59,trend:'Uptrend',sup:'$7.20',res:'$9.80',ex:'Move language &#183; Parallel exec',met:'TPS 160,000'},
+  INJ: {sent:'BULLISH',sentVal:.72,rsi:62,rsiLbl:'Neutral-Bullish',fg:66,longPct:63,trend:'Uptrend',sup:'$19.2',res:'$26.8',ex:'DeFi chain &#183; RWA support',met:'TVL $480M'},
+  TRX: {sent:'NEUTRAL',sentVal:.52,rsi:50,rsiLbl:'Neutral',       fg:50,longPct:50,trend:'Sideways',sup:'$0.112',res:'$0.145',ex:'USDT chain &#183; High TPS',met:'TPS 2,000'},
+  TON: {sent:'BULLISH',sentVal:.70,rsi:61,rsiLbl:'Neutral-Bullish',fg:64,longPct:60,trend:'Uptrend',sup:'$4.20',res:'$5.60',ex:'Telegram integration &#183; Fast finality',met:'Wallets 30M+'},
+  NEAR:{sent:'BULLISH',sentVal:.68,rsi:59,rsiLbl:'Neutral',       fg:62,longPct:58,trend:'Uptrend',sup:'$4.80',res:'$6.40',ex:'Account abstraction &#183; AI chain',met:'TVL $520M'},
+  FTM: {sent:'NEUTRAL',sentVal:.60,rsi:55,rsiLbl:'Neutral',       fg:56,longPct:54,trend:'Sideways-Up',sup:'$0.66',res:'$0.88',ex:'Fantom Sonic upgrade',met:'TPS 10,000+'},
+};
+
+// Aliases map
+var aliasMap = {
+  'btc':'BTC','bitcoin':'BTC','xbt':'BTC','sats':'BTC',
+  'eth':'ETH','ethereum':'ETH','ether':'ETH',
+  'sol':'SOL','solana':'SOL',
+  'gt':'GT','gate token':'GT','gate.io':'GT','gate':'GT',
+  'bnb':'BNB','binance coin':'BNB','binance':'BNB',
+  'xrp':'XRP','ripple':'XRP',
+  'ada':'ADA','cardano':'ADA',
+  'doge':'DOGE','dogecoin':'DOGE','dog':'DOGE',
+  'avax':'AVAX','avalanche':'AVAX',
+  'dot':'DOT','polkadot':'DOT',
+  'matic':'MATIC','polygon':'MATIC','pol':'MATIC',
+  'link':'LINK','chainlink':'LINK',
+  'uni':'UNI','uniswap':'UNI',
+  'atom':'ATOM','cosmos':'ATOM',
+  'ltc':'LTC','litecoin':'LTC',
+  'shib':'SHIB','shiba':'SHIB','shiba inu':'SHIB',
+  'arb':'ARB','arbitrum':'ARB',
+  'op':'OP','optimism':'OP',
+  'sui':'SUI',
+  'apt':'APT','aptos':'APT',
+  'inj':'INJ','injective':'INJ',
+  'trx':'TRX','tron':'TRX',
+  'ton':'TON','toncoin':'TON',
+  'near':'NEAR',
+  'ftm':'FTM','fantom':'FTM',
+  'algo':'ALGO','algorand':'ALGO',
+  'vet':'VET','vechain':'VET',
+  'hbar':'HBAR','hedera':'HBAR',
+};
+
+// ══════════════════════════════════════════════
+// CLOCK & AUTO-REFRESH COUNTDOWN
+// ══════════════════════════════════════════════
+var countdown = 60;
+setInterval(function(){
+  document.getElementById('clock').textContent = new Date().toTimeString().slice(0,8)+' UTC';
+  countdown--;
+  if(countdown<=0){ countdown=60; autoRefreshAll(); }
+  document.getElementById('nextUpdate').textContent = countdown+'s';
+},1000);
+document.getElementById('clock').textContent = new Date().toTimeString().slice(0,8)+' UTC';
+
+// ══════════════════════════════════════════════
+// SPARKLINE
+// ══════════════════════════════════════════════
+function sparkline(history, up){
+  var w=100,h=24,n=history.length;
+  var mn=Math.min.apply(null,history), mx=Math.max.apply(null,history), rng=mx-mn||1;
+  var pts=history.map(function(v,i){ return (i/(n-1))*w+','+(h-((v-mn)/rng*(h-4)+2)); });
+  var path='M'+pts.join(' L');
+  var area=path+' L'+w+','+h+' L0,'+h+' Z';
+  var col=up?'#0a6e3b':'#b80000';
+  var gid='sg'+Math.random().toString(36).slice(2,7);
+  return '<svg class="sparkline" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none">'+
+    '<defs><linearGradient id="'+gid+'" x1="0" x2="0" y1="0" y2="1">'+
+    '<stop offset="0%" stop-color="'+col+'" stop-opacity=".2"/>'+
+    '<stop offset="100%" stop-color="'+col+'" stop-opacity="0"/>'+
+    '</linearGradient></defs>'+
+    '<path d="'+area+'" fill="url(#'+gid+')"/><path d="'+path+'" fill="none" stroke="'+col+'" stroke-width="1.5"/>'+
+    '</svg>';
+}
+
+// ══════════════════════════════════════════════
+// TICKER
+// ══════════════════════════════════════════════
+function fmtPrice(p){
+  if(p>=1000) return '$'+p.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  if(p>=1)    return '$'+p.toFixed(2);
+  if(p<0.001) return '$'+p.toFixed(8);
+  return '$'+p.toFixed(4);
+}
+
+function renderTicker(hl){
+  currentHL = hl||null;
+  var active=ALL_COINS.filter(function(c){ return selectedIds.indexOf(c.id)!==-1; });
+  document.getElementById('tickerGrid').innerHTML = active.map(function(c){
+    var isHL=hl===c.id;
+    return '<div class="coin-card'+(isHL?' hl':'')+'" id="card-'+c.id+'" onclick="selectCoin(\''+c.id+'\')">'+(isHL?'<span class="live-badge">LIVE</span>':'')+
+      '<div class="coin-hd"><span class="coin-icon" style="color:'+c.color+'">'+c.icon+'</span><span class="coin-name">'+c.id+'</span></div>'+
+      '<div class="coin-price">'+fmtPrice(c.price)+'</div>'+
+      '<div class="coin-chg '+(c.change>=0?'up':'dn')+'">'+(c.change>=0?'&#9650;':'&#9660;')+' '+Math.abs(c.change).toFixed(2)+'%</div>'+
+      sparkline(c.history,c.change>=0)+
+      '</div>';
+  }).join('');
+}
+
+// Tick prices every 8s
+function tickPrices(){
+  ALL_COINS.forEach(function(c){
+    var prev=c.price;
+    c.price=parseFloat((c.price*(1+(Math.random()-.499)*.0012)).toFixed(c.price>=1?2:c.price<.001?8:4));
+    c.change=parseFloat((c.change+(Math.random()-.5)*.04).toFixed(2));
+    c.history.push(c.price); if(c.history.length>20) c.history.shift();
+    var card=document.getElementById('card-'+c.id);
+    if(card){ card.classList.remove('flash-up','flash-dn'); void card.offsetWidth; card.classList.add(c.price>prev?'flash-up':'flash-dn'); }
+  });
+  renderTicker(currentHL);
+}
+setInterval(tickPrices,8000);
+
+function autoRefreshAll(){
+  tickPrices();
+  if(newsMode==='market') renderMarketNews();
+  ['marketPanel','newsPanel','answerPanel'].forEach(function(id){
+    var p=document.getElementById(id);
+    if(p){ p.classList.add('upulse'); setTimeout(function(){p.classList.remove('upulse');},600); }
+  });
+}
+
+function selectCoin(id){
+  window.open('https://www.gate.io/trade/'+id+'_USDT','_blank','noopener,noreferrer');
+}
+
+// ══════════════════════════════════════════════
+// MANAGE COINS MODAL — Dual-pane
+// ══════════════════════════════════════════════
+var pendingRight = []; // ids on the right (dashboard)
+var leftSelected = null;
+var rightSelected = null;
+
+function openModal(){
+  pendingRight = selectedIds.slice();
+  leftSelected = null; rightSelected = null;
+  renderModalLists();
+  document.getElementById('coinSearch').value='';
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function filterCoinList(){
+  renderModalLists();
+  leftSelected=null; rightSelected=null;
+}
+
+function renderModalLists(){
+  var query=document.getElementById('coinSearch').value.toLowerCase().trim();
+  // Left list = all coins NOT in pendingRight, filtered by search
+  var available=ALL_COINS.filter(function(c){
+    return pendingRight.indexOf(c.id)===-1 &&
+      (!query || c.id.toLowerCase().indexOf(query)!==-1 || c.name.toLowerCase().indexOf(query)!==-1);
+  });
+  document.getElementById('leftList').innerHTML = available.length?available.map(function(c){
+    return '<div class="coin-row'+(leftSelected===c.id?' active-row':'')+'" onclick="selectLeft(\''+c.id+'\')" ondblclick="moveToRight()">'+
+      '<span class="cr-icon" style="color:'+c.color+'">'+c.icon+'</span>'+
+      '<span class="cr-id">'+c.id+'</span>'+
+      '<span class="cr-name">'+c.name+'</span>'+
+      '<span class="cr-price">'+fmtPrice(c.price)+'</span>'+
+      '</div>';
+  }).join(''):('<div class="empty-hint">No coins match your search</div>');
+  // Right list = coins in pendingRight
+  var onDash=ALL_COINS.filter(function(c){ return pendingRight.indexOf(c.id)!==-1; });
+  document.getElementById('rightList').innerHTML = onDash.length?onDash.map(function(c){
+    return '<div class="coin-row'+(rightSelected===c.id?' active-row':'')+'" onclick="selectRight(\''+c.id+'\')" ondblclick="moveToLeft()">'+
+      '<span class="cr-icon" style="color:'+c.color+'">'+c.icon+'</span>'+
+      '<span class="cr-id">'+c.id+'</span>'+
+      '<span class="cr-name">'+c.name+'</span>'+
+      '<span class="cr-price">'+fmtPrice(c.price)+'</span>'+
+      '</div>';
+  }).join(''):('<div class="empty-hint">No coins added yet</div>');
+  // Counts
+  var tot=ALL_COINS.filter(function(c){ return pendingRight.indexOf(c.id)===-1; }).length;
+  document.getElementById('leftCount').textContent=available.length+'/'+tot;
+  document.getElementById('rightCount').textContent='('+pendingRight.length+')';
+  document.getElementById('rightCount2').textContent=pendingRight.length;
+}
+
+function selectLeft(id){ leftSelected=id; rightSelected=null; renderModalLists(); }
+function selectRight(id){ rightSelected=id; leftSelected=null; renderModalLists(); }
+
+function moveToRight(){
+  if(!leftSelected) return;
+  if(pendingRight.indexOf(leftSelected)===-1) pendingRight.push(leftSelected);
+  leftSelected=null; renderModalLists();
+}
+function moveToLeft(){
+  if(!rightSelected) return;
+  if(pendingRight.length<=1) return; // keep at least 1
+  pendingRight=pendingRight.filter(function(id){return id!==rightSelected;});
+  rightSelected=null; renderModalLists();
+}
+
+function applyCoins(){
+  if(pendingRight.length===0) return;
+  selectedIds=pendingRight.slice();
+  closeModal();
+  renderTicker(currentHL);
+  renderMarketNews();
+}
+function closeModal(){
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+document.getElementById('modalOverlay').addEventListener('click',function(e){ if(e.target===this) closeModal(); });
+
+// ══════════════════════════════════════════════
+// NEWS — market feed + potential coins
+// ══════════════════════════════════════════════
+var NEWS={
+  BTC:[
+    {t:'bull',l:'Bullish',s:'Bitcoin at $69K &mdash; institutional ETF inflows hit weekly record',time:'Just now'},
+    {t:'info',l:'Analysis',s:'On-chain: BTC long-term holder accumulation highest since 2020',time:'3m ago'},
+    {t:'bull',l:'Bullish',s:'MicroStrategy adds $500M BTC at current market prices',time:'9m ago'},
+    {t:'info',l:'Update',s:'Bitcoin dominance at 52% as altcoins consolidate',time:'18m ago'},
+  ],
+  ETH:[
+    {t:'warn',l:'Alert',s:'Ethereum gas fees +40% ahead of major DeFi upgrade this weekend',time:'Just now'},
+    {t:'bull',l:'Bullish',s:'ETH staking yield rises to 4.2% APR &mdash; validator queue clears',time:'5m ago'},
+    {t:'info',l:'Update',s:'Layer 2 TVL crosses $50B &mdash; Arbitrum and Base lead',time:'12m ago'},
+    {t:'bull',l:'Bullish',s:'New EIP proposes cutting ETH issuance by 15%',time:'22m ago'},
+  ],
+  SOL:[
+    {t:'bull',l:'Bullish',s:'Solana TVL all-time high &mdash; DeFi activity +67% MoM',time:'Just now'},
+    {t:'info',l:'Update',s:'Solana validator count surpasses 3,000 nodes',time:'4m ago'},
+    {t:'bull',l:'Bullish',s:'Jupiter DEX breaks $2.1B daily volume record',time:'11m ago'},
+    {t:'info',l:'Analysis',s:'SOL open interest surges &mdash; bullish Q2 positioning',time:'19m ago'},
+  ],
+  GT:[
+    {t:'bull',l:'Bullish',s:'Gate Token at 6-month high &mdash; platform volume +89%',time:'Just now'},
+    {t:'info',l:'Update',s:'Gate.io MCP AI module adds real-time portfolio webhooks',time:'6m ago'},
+    {t:'bull',l:'Bullish',s:'GT buyback resumes &mdash; $10M monthly burn through Q3 2026',time:'14m ago'},
+    {t:'info',l:'Update',s:'Gate.io launches AI rebalancing tool via MCP integration',time:'25m ago'},
+  ],
+  BNB:[
+    {t:'bull',l:'Bullish',s:'BNB Chain hits 5M daily transactions &mdash; gaming drives growth',time:'Just now'},
+    {t:'info',l:'Update',s:'Binance completes quarterly burn &mdash; 500K BNB removed',time:'7m ago'},
+    {t:'warn',l:'Alert',s:'BNB tests key support at $540 amid macro sell-off',time:'16m ago'},
+    {t:'bull',l:'Bullish',s:'BNB Chain TVL climbs to $6.2B with new DeFi protocols',time:'28m ago'},
+  ],
+  XRP:[
+    {t:'bull',l:'Bullish',s:'XRP surges on Ripple ODL volume records &mdash; corridors expanding',time:'Just now'},
+    {t:'info',l:'Update',s:'Ripple wins final SEC appeal &mdash; XRP legal clarity confirmed',time:'5m ago'},
+    {t:'bull',l:'Bullish',s:'XRP Ledger DEX volume +120% month-over-month',time:'13m ago'},
+    {t:'info',l:'Analysis',s:'8 new RippleNet corridors live in Q1 2026',time:'22m ago'},
+  ],
+  DEFAULT:[
+    {t:'bull',l:'Bullish',s:'Crypto market cap climbs past $2.6T &mdash; broad altcoin rally',time:'Just now'},
+    {t:'info',l:'Update',s:'Gate.io MCP AI module tracks 500+ tokens with live sentiment',time:'5m ago'},
+    {t:'warn',l:'Alert',s:'Fed holds rates &mdash; crypto markets await clearer guidance',time:'14m ago'},
+    {t:'bull',l:'Bullish',s:'Total DeFi TVL crosses $110B &mdash; highest in 18 months',time:'28m ago'},
+  ],
+};
+
+// Potential new coins — top 10 listed on major exchanges
+var POTENTIAL=[
+  {rank:1, id:'STRK',name:'Starknet',      icon:'S',color:'#0c0c4f',price:0.482,chg:18.4,exch:'Binance / Bybit',    gateSlug:'STRK_USDT',
+   desc:'ZK-rollup for Ethereum with native account abstraction and Cairo VM. Low fees, high throughput.',
+   tags:['ZK-Rollup','Ethereum L2','Cairo VM']},
+  {rank:2, id:'PYTH',name:'Pyth Network',  icon:'P',color:'#e6dafe',price:0.384,chg:12.8,exch:'OKX / Gate.io',     gateSlug:'PYTH_USDT',
+   desc:'High-fidelity oracle network publishing real-time market data on-chain for DeFi protocols.',
+   tags:['Oracle','DeFi','Solana']},
+  {rank:3, id:'JTO', name:'Jito',          icon:'J',color:'#09c3a0',price:2.84, chg:9.2, exch:'Binance / Coinbase', gateSlug:'JTO_USDT',
+   desc:'Solana liquid staking protocol with MEV-boosted rewards. JitoSOL is the largest Solana LST.',
+   tags:['Liquid Staking','Solana','MEV']},
+  {rank:4, id:'TIA', name:'Celestia',      icon:'C',color:'#7b2bf9',price:4.12, chg:14.6,exch:'Binance / OKX',     gateSlug:'TIA_USDT',
+   desc:'Modular blockchain providing data availability layers for rollups. Key infra for modular stacks.',
+   tags:['Modular','Data Avail.','Layer 0']},
+  {rank:5, id:'EIGEN',name:'EigenLayer',   icon:'E',color:'#1e0033',price:1.84, chg:8.4, exch:'Binance / Gate.io', gateSlug:'EIGEN_USDT',
+   desc:'Ethereum restaking protocol that extends crypto-economic security to new applications.',
+   tags:['Restaking','Ethereum','Security']},
+  {rank:6, id:'W',   name:'Wormhole',      icon:'W',color:'#0f5ee6',price:0.182,chg:22.1,exch:'Coinbase / Bybit',  gateSlug:'W_USDT',
+   desc:'Cross-chain messaging protocol connecting 30+ blockchains. Largest bridge by TVL.',
+   tags:['Cross-chain','Bridge','Interop']},
+  {rank:7, id:'SAGA',name:'Saga',          icon:'S',color:'#8a2be2',price:1.24, chg:6.8, exch:'Binance / OKX',     gateSlug:'SAGA_USDT',
+   desc:'Layer-1 enabling developers to launch their own dedicated app-chains (chainlets) in minutes.',
+   tags:['App-chain','Cosmos','Gaming']},
+  {rank:8, id:'REZ', name:'Renzo',         icon:'R',color:'#3ef08b',price:0.088,chg:15.4,exch:'Binance / Gate.io', gateSlug:'REZ_USDT',
+   desc:'EigenLayer liquid restaking protocol. rzETH token earns staking + restaking rewards.',
+   tags:['Restaking','Liquid','EigenLayer']},
+  {rank:9, id:'IO',  name:'io.net',        icon:'I',color:'#00d4ff',price:2.14, chg:11.2,exch:'Binance / OKX',     gateSlug:'IO_USDT',
+   desc:'Decentralised GPU network aggregating idle compute from data centers for AI model training.',
+   tags:['DePIN','AI Compute','GPU']},
+  {rank:10,id:'ZRO', name:'LayerZero',     icon:'Z',color:'#6563ff',price:3.42, chg:7.8, exch:'Binance / Coinbase',gateSlug:'ZRO_USDT',
+   desc:'Omnichain interoperability protocol enabling cross-chain messaging without bridges.',
+   tags:['Omnichain','Interop','Messaging']},
+];
+
+function renderPotential(){
+  document.getElementById('potentialList').innerHTML=POTENTIAL.map(function(c){
+    var chgClass=c.chg>=0?'up':'dn';
+    var gateUrl='https://www.gate.io/trade/'+c.gateSlug;
+    return '<div class="potential-card">'+
+      '<div class="pot-header">'+
+        '<span class="pot-rank">#'+c.rank+'</span>'+
+        '<span class="pot-icon" style="color:'+c.color+'">'+c.icon+'</span>'+
+        '<span class="pot-name">'+c.name+' <span style="font-family:Space Mono,monospace;font-size:.65rem;color:var(--accent);">'+c.id+'</span></span>'+
+        '<span class="pot-price">'+fmtPrice(c.price)+'</span>'+
+        '<span class="pot-chg '+chgClass+'">'+(c.chg>=0?'+':'')+c.chg.toFixed(1)+'%</span>'+
+        '<a class="gate-trade-btn" href="'+gateUrl+'" target="_blank" rel="noopener noreferrer" title="Trade '+c.id+'/USDT on Gate.io">'+
+          '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:3px;vertical-align:middle;"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>'+
+          'Gate.io'+
+        '</a>'+
+      '</div>'+
+      '<div class="pot-desc">'+c.desc+'</div>'+
+      '<div class="pot-tags">'+c.tags.map(function(t){return '<span class="pot-tag">'+t+'</span>';}).join('')+'</div>'+
+      '</div>';
+  }).join('');
+}
+
+function switchNewsTab(tab){
+  activeNewsTab=tab;
+  document.getElementById('tabMarket').className='news-tab'+(tab==='market'?' active':'');
+  document.getElementById('tabPotential').className='news-tab'+(tab==='potential'?' active':'');
+  document.getElementById('paneMarket').className='news-pane'+(tab==='market'?' show':'');
+  document.getElementById('panePotential').className='news-pane'+(tab==='potential'?' show':'');
+  if(tab==='potential') renderPotential();
+}
+
+function buildMarketNews(){
+  var result=[{t:'bull',l:'Bullish',s:'Crypto market cap $2.6T &mdash; broad rally continuing',time:'Just now'}];
+  var shown=0;
+  selectedIds.forEach(function(id){
+    if(shown<5&&NEWS[id]){
+      var item=JSON.parse(JSON.stringify(NEWS[id][0]));
+      item.s='<strong>'+id+':</strong> '+item.s; result.push(item); shown++;
+    }
+  });
+  result.push({t:'warn',l:'Alert',s:'Fed holds rates &mdash; markets await guidance',time:'14m ago'});
+  return result;
+}
+
+function renderNewsItems(items){
+  return items.map(function(n){
+    return '<div class="news-item">'+
+      '<div class="ntag'+(n.t==='warn'?' warn':n.t==='bull'?' bull':'')+'">'+n.l+'</div>'+
+      '<div>'+n.s+'</div><div class="news-time">'+n.time+'</div></div>';
+  }).join('');
+}
+
+function renderMarketNews(){
+  newsMode='market';
+  document.getElementById('newsBackBtn').style.display='none';
+  document.getElementById('newsLabel').textContent='';
+  document.getElementById('newsFeed').innerHTML=renderNewsItems(buildMarketNews());
+  var p=document.getElementById('newsPanel');
+  p.classList.add('flash'); setTimeout(function(){p.classList.remove('flash');},500);
+}
+
+function renderCoinNews(id){
+  newsMode=id;
+  document.getElementById('newsBackBtn').style.display='inline-block';
+  var cn=id; ALL_COINS.forEach(function(c){if(c.id===id)cn=c.name;});
+  document.getElementById('newsLabel').textContent=cn;
+  var items=NEWS[id]||NEWS.DEFAULT;
+  document.getElementById('newsFeed').innerHTML=renderNewsItems(items);
+  // Switch to market news tab
+  if(activeNewsTab!=='market') switchNewsTab('market');
+  var p=document.getElementById('newsPanel');
+  p.classList.add('flash'); setTimeout(function(){p.classList.remove('flash');},500);
+}
+
+function resetNews(){ renderMarketNews(); }
+
+// ══════════════════════════════════════════════
+// AI ANALYSIS
+// ══════════════════════════════════════════════
+function buildFGGauge(fg){
+  var fgLabel=fg>=80?'Extreme Greed':fg>=60?'Greed':fg>=40?'Neutral':fg>=20?'Fear':'Extreme Fear';
+  var fgColor=fg>=60?'var(--green)':fg<40?'var(--red)':'var(--accent2)';
+  return '<div class="fg-gauge-wrap">'+
+    '<div style="display:flex;justify-content:space-between;align-items:baseline;">'+
+    '<span style="font-size:.88rem;font-weight:800;font-family:Space Mono,monospace;color:'+fgColor+'">'+fg+'</span>'+
+    '<span style="font-size:.7rem;font-weight:700;color:'+fgColor+'">'+fgLabel+'</span>'+
+    '</div>'+
+    '<div class="fg-track" style="position:relative;">'+
+    '<div class="fg-needle" style="left:'+fg+'%"></div>'+
+    '</div>'+
+    '<div class="fg-labels"><span>Extreme Fear</span><span>Fear</span><span>Neutral</span><span>Greed</span><span>Ex. Greed</span></div>'+
+    '</div>';
+}
+
+function buildLSBar(longPct){
+  var shortPct=100-longPct;
+  var lClass=longPct>=55?'signal-bull':longPct<=45?'signal-bear':'signal-neutral';
+  var sClass=shortPct>=55?'signal-bear':shortPct<=45?'signal-bull':'signal-neutral';
+  return '<div class="ls-bar-wrap">'+
+    '<div class="ls-bar-track">'+
+    '<div class="ls-long" style="width:'+longPct+'%">'+longPct+'%</div>'+
+    '<div class="ls-short" style="width:'+shortPct+'%">'+shortPct+'%</div>'+
+    '</div>'+
+    '<div class="ls-labels">'+
+    '<span class="'+lClass+'">&#9650; Long '+longPct+'%</span>'+
+    '<span class="'+sClass+'">Short '+shortPct+'% &#9660;</span>'+
+    '</div>'+
+    '</div>';
+}
+
+function buildTABlock(id,live){
+  var d=TA[id];
+  if(!d) return '<em>Technical data unavailable for '+id+'</em>';
+  var sentClass=d.sent==='BULLISH'?'signal-bull':d.sent==='BEARISH'?'signal-bear':'signal-neutral';
+  var priceStr=live?fmtPrice(live.price):'N/A';
+  var chgStr=live?((live.change>=0?'+':'')+live.change.toFixed(2)+'%'):'';
+  var chgClass=live?(live.change>=0?'up':'dn'):'';
+  var mult24=d.sent==='BULLISH'?1.028:d.sent==='BEARISH'?0.972:1.004;
+  var mult7= d.sent==='BULLISH'?1.082:d.sent==='BEARISH'?0.918:1.012;
+  var mult30=d.sent==='BULLISH'?1.185:d.sent==='BEARISH'?0.840:1.030;
+  var p24=live?fmtPrice(live.price*mult24*(1+(Math.random()-.5)*.006)):'N/A';
+  var p7= live?fmtPrice(live.price*mult7 *(1+(Math.random()-.5)*.012)):'N/A';
+  var p30=live?fmtPrice(live.price*mult30*(1+(Math.random()-.5)*.022)):'N/A';
+
+  return '<div style="margin-bottom:8px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">'+
+    '<span style="font-size:.95rem;font-weight:800;">'+id+'</span>'+
+    '<span style="font-family:Space Mono,monospace;font-size:.9rem;font-weight:700;">'+priceStr+'</span>'+
+    '<span class="'+chgClass+'" style="font-family:Space Mono,monospace;font-size:.75rem;font-weight:700;">'+chgStr+'</span>'+
+    '<span class="'+sentClass+'" style="font-size:.75rem;margin-left:auto;">&#9679; '+d.sent+'</span>'+
+    '</div>'+
+
+    '<div class="ta-grid" style="grid-template-columns:1fr 1fr 1fr;">'+
+      '<div class="ta-card"><h4>&#128307; RSI (14)</h4>'+
+        '<div class="ta-val '+(d.rsi>70?'signal-bear':d.rsi<30?'signal-bull':'')+'">'+d.rsi+'</div>'+
+        '<div class="ta-sub">'+d.rsiLbl+'</div>'+
+        '<div style="height:6px;border-radius:3px;background:var(--bg2);margin-top:5px;overflow:hidden;">'+
+        '<div style="height:100%;width:'+d.rsi+'%;border-radius:3px;background:'+(d.rsi>=60?'var(--green)':d.rsi<=40?'var(--red)':'var(--accent2)')+'"></div></div>'+
+      '</div>'+
+      '<div class="ta-card"><h4>&#128201; Trend &amp; Levels</h4>'+
+        '<div class="ta-val '+(d.trend.toLowerCase().indexOf('up')!==-1?'signal-bull':d.trend.toLowerCase().indexOf('down')!==-1?'signal-bear':'signal-neutral')+'">'+d.trend+'</div>'+
+        '<div class="ta-sub">Sup: '+d.sup+' &nbsp; Res: '+d.res+'</div>'+
+      '</div>'+
+      '<div class="ta-card"><h4>&#9878; Long / Short</h4>'+
+        buildLSBar(d.longPct)+
+      '</div>'+
+    '</div>'+
+
+    '<div class="price-pred">'+
+      '<h4>&#128200; AI Price Prediction</h4>'+
+      '<div class="pred-row"><span class="pred-label">24h Target</span><span class="pred-val '+(d.sent==='BULLISH'?'up':'dn')+'">'+p24+'</span></div>'+
+      '<div class="pred-row"><span class="pred-label">7-day Target</span><span class="pred-val '+(d.sent==='BULLISH'?'up':'dn')+'">'+p7+'</span></div>'+
+      '<div class="pred-row"><span class="pred-label">30-day Target</span><span class="pred-val '+(d.sent==='BULLISH'?'up':'dn')+'">'+p30+'</span></div>'+
+      '<div class="pred-row"><span class="pred-label">Metrics</span><span style="font-size:.72rem;color:var(--dim);">'+d.met+'</span></div>'+
+    '</div>'+
+    '<div style="font-size:.7rem;color:var(--dim);margin-top:4px;">'+d.ex+' &mdash; <span style="color:var(--red);">Not financial advice.</span></div>';
+}
+
+// ══════════════════════════════════════════════
+// DETECT + BUILD RESPONSE
+// ══════════════════════════════════════════════
+function detectCoins(input){
+  var lower=input.toLowerCase(),found=[];
+  Object.keys(aliasMap).sort(function(a,b){return b.length-a.length;}).forEach(function(alias){
+    var id=aliasMap[alias];
+    if(lower.indexOf(alias)!==-1&&found.indexOf(id)===-1) found.push(id);
+  });
+  return found;
+}
+function detectIntent(input){
+  var l=input.toLowerCase();
+  if(/portfolio|balance|holding|rebalanc/.test(l)) return 'portfolio';
+  if(/news|latest|headline/.test(l)) return 'news';
+  if(/compare|vs\b|versus|difference/.test(l)) return 'compare';
+  return 'analysis';
+}
+function getLive(id){ for(var i=0;i<ALL_COINS.length;i++){if(ALL_COINS[i].id===id)return ALL_COINS[i];} return null; }
+
+function buildResponse(input){
+  var fc=detectCoins(input), intent=detectIntent(input);
+
+  if(intent==='portfolio'){
+    return {
+      hl:null,nk:'market',
+      mcp:[
+        {fn:'gate.exchange.getPortfolio',params:'{userId:"demo"}',res:'-> 4 assets returned'},
+        {fn:'gate.info.getRisk',params:'{portfolio:"demo"}',res:'-> Risk: 42/100 Moderate'}
+      ],
+      getText:function(){
+        var demo=['BTC','ETH','SOL','GT'],h={BTC:.0842,ETH:2.15,SOL:8.5,GT:8.7};
+        var tot=demo.reduce(function(s,id){var c=getLive(id);return s+(c?c.price*h[id]:0);},0);
+        return demo.map(function(id){var c=getLive(id);var v=c?c.price*h[id]:0;
+          return '<strong>'+id+'</strong> '+fmtPrice(c?c.price:0)+' &times; '+h[id]+' = <span class="up">$'+v.toFixed(2)+'</span>';
+        }).join('<br>')+'<br><br>Total: <strong style="color:var(--accent);">$'+tot.toFixed(2)+'</strong> &nbsp; Risk: <strong>42/100 (Moderate)</strong>';
+      }
+    };
+  }
+  if(intent==='news'&&fc.length===0){
+    return {
+      hl:null,nk:'market',
+      mcp:[{fn:'gate.news.getLatest',params:'{limit:6}',res:'-> 6 articles fetched & ranked'}],
+      getText:function(){ return 'Market news feed refreshed. &#10003;<br><br>Topics: BTC ETF &middot; Market cap $2.6T &middot; Fed rates &middot; DeFi TVL $110B'; }
+    };
+  }
+  if(intent==='compare'&&fc.length>=2){
+    var idA=fc[0],idB=fc[1],dA=TA[idA]||{},dB=TA[idB]||{},lA=getLive(idA),lB=getLive(idB);
+    return {
+      hl:idA,nk:idA,
+      mcp:[{fn:'gate.info.compare',params:'{a:"'+idA+'",b:"'+idB+'"}',res:'-> Comparison matrix generated'}],
+      getText:function(){
+        return '<strong>'+idA+'</strong>: '+(lA?fmtPrice(lA.price):'N/A')+
+          ' &middot; Sent: '+(dA.sent||'N/A')+' &middot; RSI: '+(dA.rsi||'N/A')+
+          ' &middot; F&amp;G: '+(dA.fg||'N/A')+' &middot; Long: '+(dA.longPct||'N/A')+'%<br>Trend: '+(dA.trend||'N/A')+' &middot; Sup: '+(dA.sup||'N/A')+' Res: '+(dA.res||'N/A')+'<br><br>'+
+          '<strong>'+idB+'</strong>: '+(lB?fmtPrice(lB.price):'N/A')+
+          ' &middot; Sent: '+(dB.sent||'N/A')+' &middot; RSI: '+(dB.rsi||'N/A')+
+          ' &middot; F&amp;G: '+(dB.fg||'N/A')+' &middot; Long: '+(dB.longPct||'N/A')+'%<br>Trend: '+(dB.trend||'N/A')+' &middot; Sup: '+(dB.sup||'N/A')+' Res: '+(dB.res||'N/A');
+      }
+    };
+  }
+  if(fc.length>0){
+    var id=fc[0],live=getLive(id),d=TA[id]||{};
+    return {
+      hl:id,nk:id,
+      mcp:[
+        {fn:'gate.info.getPrice',    params:'{symbol:"'+id+'"}',            res:'->'+(live?' '+fmtPrice(live.price):' fetching')},
+        {fn:'gate.info.getTA',       params:'{symbol:"'+id+'",period:"1d"}', res:'-> RSI:'+(d.rsi||'N/A')+' Trend:'+(d.trend||'N/A')},
+        {fn:'gate.info.getFearGreed',params:'{symbol:"'+id+'"}',             res:'-> F&G Index:'+(d.fg||'N/A')+' Long:'+(d.longPct||'N/A')+'%'}
+      ],
+      getText:function(){ return buildTABlock(id,live); }
+    };
+  }
+  return {
+    hl:null,nk:'market',
+    mcp:[{fn:'gate.info.getMarket',params:'{scope:"global"}',res:'-> Global market data fetched'}],
+    getText:function(){
+      var active=ALL_COINS.filter(function(c){return selectedIds.indexOf(c.id)!==-1;}).slice(0,4);
+      return 'MCP market snapshot:<br><br>'+
+        active.map(function(c){return '<strong>'+c.id+'</strong> '+fmtPrice(c.price)+' <span class="'+(c.change>=0?'up':'dn')+'">'+(c.change>=0?'+':'')+c.change.toFixed(2)+'%</span>';}).join(' &nbsp;&middot;&nbsp; ')+
+        '<br><br>Ask about any coin for full TA &mdash; RSI, Fear &amp; Greed, Long/Short, price prediction! &#128640;';
+    }
+  };
+}
+
+// ══════════════════════════════════════════════
+// ANSWER PANEL
+// ══════════════════════════════════════════════
+function showTyping(){
+  document.getElementById('answerStatus').textContent='Thinking\u2026';
+  document.getElementById('answerArea').innerHTML=
+    '<div class="ans-block" style="opacity:.65">'+
+    '<div class="ans-meta"><span class="adot"></span> MCP Agent processing\u2026</div>'+
+    '<div class="typing"><span></span><span></span><span></span></div></div>';
+}
+function showAnswer(text){
+  document.getElementById('answerStatus').textContent='Updated \u2705';
+  document.getElementById('answerArea').innerHTML=
+    '<div class="ans-block">'+
+    '<div class="ans-meta"><span class="adot"></span> Gate MCP Analysis &middot; '+new Date().toTimeString().slice(0,8)+'</div>'+
+    '<div>'+text+'</div></div>';
+  var p=document.getElementById('answerPanel');
+  p.classList.add('flash'); setTimeout(function(){p.classList.remove('flash');},500);
+}
+
+// ══════════════════════════════════════════════
+// CHAT
+// ══════════════════════════════════════════════
+var chatEl=document.getElementById('chatArea');
+function addUserMsg(txt){
+  var d=document.createElement('div');
+  d.className='msg user';
+  d.innerHTML='<div class="avatar uav">&#128100;</div><div class="bubble">'+txt+'</div>';
+  chatEl.appendChild(d); chatEl.scrollTop=chatEl.scrollHeight;
+}
+function sendMsg(){
+  var inp=document.getElementById('userInput');
+  var val=inp.value.trim(); if(!val) return;
+  addUserMsg(val); inp.value='';
+  showTyping();
+  var r=buildResponse(val);
+  setTimeout(function(){
+    renderTicker(r.hl);
+    if(r.nk==='market') renderMarketNews();
+    else renderCoinNews(r.nk);
+    showAnswer(r.getText());
+  },900+Math.random()*400);
+}
+function sendQuick(txt){
+  document.getElementById('userInput').value=txt; sendMsg();
+}
+
+// Greeting
+setTimeout(function(){
+  var d=document.createElement('div');
+  d.className='msg ai';
+  d.innerHTML='<div class="avatar ai">&#129302;</div><div class="bubble">Hello! Ask me about <strong>any crypto</strong> for full TA &mdash; RSI, Fear &amp; Greed gauge, Long/Short %, price predictions &amp; more. &#128640;</div>';
+  chatEl.appendChild(d);
+},400);
+
+// Init
+renderTicker();
+renderMarketNews();
+</script>
+</body>
+</html>
